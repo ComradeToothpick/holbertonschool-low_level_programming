@@ -1,92 +1,55 @@
-AI use disclosure:
-AI was used to conduct this analysis, which I then went over and corrected, then used AI to format the document
-
-# Valgrind Report: ai_memory_visualizer_valgrind_tracer
-
-Memcheck (Valgrind 3.26.0) results for the four example programs, with each warning mapped to a specific memory misuse.
-
-Scope: no run reported use of uninitialised memory (no "uninitialised value" warnings).
-
-Summary
-Program Valgrind report Classification
-crash_example   Invalid write of size 4, address 0x0    NULL pointer dereference (write)
-    SIGSEGV termination Consequence of the write, not a second error
-    1,024 bytes still reachable Not an error: stdout buffer allocated by puts, never freed
-aliasing_example    Invalid read of size 4, 8 bytes inside freed block  Use-after-free (read)
-    Invalid write of size 4, 12 bytes inside freed block    Use-after-free (write)
-    Invalid read of size 4, 12 bytes inside freed block Use-after-free (read)
-heap_example    6 bytes in 1 block definitely lost  Leak due to lost ownership
-stack_example   0 errors    None
-Heap totals
-Program Allocs / frees  Bytes allocated Composition
-crash_example   1 / 0   1,024   stdout buffer only
-stack_example   1 / 1   1,024   stdout buffer only
-aliasing_example    2 / 2   1,044   20 + 1,024 (stdout buffer)
-heap_example    5 / 4   1,066   42 + 1,024 (stdout buffer)
-
-1. crash_example
-
-Command: valgrind --leak-check=full --show-leak-kinds=all ./crash_example
-
-Issue 1.1: Invalid write of size 4 (NULL pointer dereference)
-Valgrind message: Invalid write of size 4 at 0x400128A: main, Address 0x0 is not stack'd, malloc'd or (recently) free'd
-Memory object: none. nums holds NULL and nothing lives at address 0.
-Misuse: allocate_numbers(0) returns NULL through its n <= 0 guard, and main never checks the result. nums[0] = 42 then stores 4 bytes at address 0.
-Terminology: NULL pointer dereference caused by an unchecked return value. This is not a lifetime violation, because no object ever existed.
-Issue 1.2: SIGSEGV termination
-Valgrind message: Process terminating with default action of signal 11 (SIGSEGV), Access not within mapped region at address 0x0
-Classification: the kernel's response to Issue 1.1. It is not a separate Memcheck error, and ERROR SUMMARY counts 1 error.
-Note: the "stack overflow" hint is generic boilerplate and does not apply to a fault at 0x0.
-Issue 1.3: 1,024 bytes still reachable (not an error)
-Allocation trace: malloc ← _IO_file_doallocate ← _IO_doallocbuf ← _IO_file_overflow ← _IO_file_xsputn ← puts ← main (0x400125E)
-Memory object: stdout's buffer, owned by libc. It was allocated by the first output call, before the faulting store at 0x400128A.
-Why it is not a leak: libc's stdout object still holds the pointer, so Valgrind reports it as "still reachable". Definitely, indirectly and possibly lost are all 0 bytes.
-Why it is never freed: the buffer is normally freed at exit, but SIGSEGV kills the process before the exit handlers run (0 frees).
-Terminology: still reachable at exit, no lost ownership.
-
-Totals: 1 error from 1 context. The reachable block is not counted as an error.
-
-2. aliasing_example
-
-Command: valgrind ./aliasing_example
-
-Memory object: the 20-byte heap block (5 ints) at 0x4a91480, allocated in make_numbers and freed by free(a) in main.
-
-#   Valgrind message    Source statement    Offset in block Classification
-2.1 Invalid read of size 4 at 0x40012F2 b[2] in printf("reading b[2]=%d")   8   Use-after-free (read)
-2.2 Invalid write of size 4 at 0x4001312    b[3] = 1234 12  Use-after-free (write)
-2.3 Invalid read of size 4 at 0x4001320 b[3] in printf("wrote b[3]=%d") 12  Use-after-free (read)
-Lifetime violation
-The block's lifetime ends at free(a).
-b = a made b an alias holding the same address, so after the free both pointers dangle.
-All three offsets are inside the original 20 bytes, so this is not a buffer overflow. It is a purely temporal error.
-printf("... b=%p (dangling)") is not flagged, because the pointer value is never dereferenced.
-Under Valgrind b[2] prints 22, because Memcheck does not overwrite freed memory and quarantines it.
-
-Leak check: none. The block was freed once, and there was no double free.
-
-Totals: 2 allocs, 2 frees (1,044 bytes). 3 errors from 3 contexts.
-
-3. heap_example
-
-Command: valgrind --leak-check=full ./heap_example
-
-Issue 3.1: 6 bytes in 1 block definitely lost
-Valgrind message: 6 bytes in 1 blocks are definitely lost, allocated at person_new (heap_example.c:21) ← main (heap_example.c:51)
-Memory object: the 6-byte buffer holding "Alice\0", which is alice->name.
-Misuse: person_free_partial(alice) only calls free(p), a shallow free. The only pointer to the name buffer was alice->name, inside the struct that was just freed. After that, no pointer to the buffer exists anywhere.
-Terminology: leak due to lost ownership (shallow free of an owning struct).
-Why "definitely" and not "indirectly" lost: indirectly lost applies to blocks reachable only through another lost block. Here the parent was freed, not leaked. If main had never freed alice, the struct would be definitely lost and the name indirectly lost.
-
-Bob's struct and name were both freed correctly.
-
-Totals: 5 allocs, 4 frees. The 4 frees are bob->name, bob, alice and the stdout buffer. 1 error from 1 context (the leak).
-
-4. stack_example
-
-Command: valgrind ./stack_example
-
-Result: 0 errors from 0 contexts. 1 alloc and 1 free (the stdout buffer).
-p_local and &marker are only used within their own frames' lifetimes.
-Caveat: Memcheck does not track stack-frame lifetimes, so it would not catch a use-after-return. The clean result reflects the code, not a verified guarantee.
-Valgrind's addresses differ from the native run, but the layout is the same (0x30 frame stride, 0x50 gap between &marker and &local_int).
+# Valgrind Report
+ 
+Each finding is explained from the source code first. Valgrind's output is then used as confirmation, so the reasoning still stands if the tool output is removed.
+ 
+Valgrind reports four error contexts: a NULL write in crash_example, three use-after-free accesses in aliasing_example, and a leak in heap_example. It also reports one block that is not an error, libc's stdout buffer. No run reported use of uninitialised memory. stack_example has 0 errors, but Memcheck does not track stack-frame lifetimes, so that result reflects the code and is not a verified guarantee.
+ 
+Runs: crash_example used --leak-check=full --show-leak-kinds=all, heap_example used --leak-check=full, and aliasing_example and stack_example used plain valgrind. Only heap_example was built with -g, so only its traces show file and line. Valgrind's addresses differ from the native-run addresses in memory_maps.md because Valgrind replaces malloc and free and places the stack itself.
+ 
+Terms: an "invalid read" or "invalid write" of size N is an access to an address that is not currently valid. "N bytes inside a block of size S free'd" means the access landed at offset N of a heap block that was already freed. "Definitely lost" means no pointer to the block exists anywhere at exit. "Still reachable" means the block is still allocated but a pointer to it exists, and it is not counted as an error.
+ 
+## The stdout buffer
+ 
+Every run shows a 1,024-byte heap block that the program code never allocates. The totals are: crash_example 1 alloc and 0 frees, stack_example 1 and 1, aliasing_example 2 and 2 (1,044 bytes, which is 20 + 1,024), and heap_example 5 and 4 (1,066 bytes, which is 42 + 1,024). The trace in crash_example shows the block comes from malloc called through the _IO_* functions from puts, so it is stdout's buffer, allocated at the first output call and owned by libc. GCC compiles a printf of a constant string ending in a newline into puts, which is why puts appears. The buffer is normally freed at exit.
+ 
+## crash_example
+ 
+Invalid write of size 4 at address 0x0 is a NULL pointer dereference (write). No memory object is involved, and Valgrind says the address is not stack'd, malloc'd or recently free'd. From the source alone: n is 0, allocate_numbers(0) returns NULL before malloc, main stores that in nums without checking, and nums[0] = 42 stores 4 bytes at address 0. This is a pointer with no object behind it, caused by an unchecked return value. It is not a use-after-free, because the object never existed, so its lifetime never began.
+ 
+The SIGSEGV termination is the operating system's response to that write, not a second error. ERROR SUMMARY counts one error. Linux leaves address 0 unmapped, so the store causes a page fault and the kernel terminates the process (crash_report.md gives the full chain). The "stack overflow" hint in the output is generic text printed on every SIGSEGV and does not apply to a fault at address 0.
+ 
+The 1,024 bytes still reachable are the stdout buffer. It is not a leak, because libc's stdout object still points to it, and definitely, indirectly and possibly lost are all 0. It was not freed because SIGSEGV terminates the process before the exit handlers run.
+ 
+## aliasing_example
+ 
+All three errors involve one object: the 20-byte heap block (5 ints) that make_numbers allocates and main frees with free(a). The errors are an invalid read of size 4 at offset 8 (the read of b[2]), an invalid write of size 4 at offset 12 (b[3] = 1234), and an invalid read of size 4 at offset 12 (the printf that reads b[3] back). Each is a use-after-free.
+ 
+From the source alone: make_numbers returns the block's address and main stores it in a, which becomes the owner. b = a copies the pointer value, so a and b are aliases of one block. free(a) ends the block's lifetime, and b still holds the same address, so it is a dangling pointer. Every later dereference of b accesses a dead object. All three offsets are inside the original 20 bytes, so none is an overflow. These are purely temporal errors, and the allocation, the single free and the aliasing are all correct.
+ 
+Valgrind confirms this. The word "free'd" plus the offset shows the access landed in an already-freed block, and the trace names the two sites: allocated in make_numbers, freed in main. Valgrind keeps freed blocks in quarantine instead of reusing them, which is why the accesses are reported reliably. The printf that prints b after the free is not reported, because it prints the pointer value without dereferencing it. The leak check finds nothing, since the block was freed exactly once with no double free.
+ 
+The native run printed garbage for b[2] (-648837095) while Valgrind printed 22. The bug is the same in both, and the value read is arbitrary because the program reads a dead object. This is stale data from freed memory, not uninitialised memory, so Memcheck classifies it as an invalid read and not as an uninitialised-value error. The only dependable fact is that the access is invalid.
+ 
+## heap_example
+ 
+6 bytes in 1 block are definitely lost. This is a leak due to lost ownership, caused by a shallow free of an owning struct. The block is the 6-byte buffer holding "Alice", which is alice->name. Valgrind's trace says it was allocated in person_new at heap_example.c line 21, called from main at line 51, which is the person_new("Alice", 30) call.
+ 
+From the source alone: person_new makes two blocks per person, the struct and a separate name buffer that p->name points to. The struct owns the name, so a correct release frees the name first and the struct second, as Bob's code does. For Alice, person_free_partial only frees the struct. The only pointer to the name buffer was alice->name, stored in the struct that was just freed, so after that no pointer to the buffer exists anywhere, although the block is still allocated. It leaked at free(alice), not when main returned.
+ 
+It is "definitely lost" and not "indirectly lost" because indirectly lost means a block reachable only through another lost block. Here the parent struct was freed, not lost. If main had never freed alice at all, the struct would be definitely lost and the name indirectly lost. The accounting agrees: 5 allocations (four program blocks plus the stdout buffer) and 4 frees (bob->name, bob, alice and the stdout buffer), leaving the 6-byte block unmatched. The leak counts as one error because --leak-check=full was used.
+ 
+## stack_example
+ 
+0 errors. The only pointer, p_local = &local_int, points into its own frame and is used only while that frame is alive, so it never dangles. &marker is printed only during its own walk_stack call. Memcheck would not report a use-after-return, for example if dump_frame returned p_local and the caller dereferenced it, so the clean result comes from the code and not from the tool.
+ 
+## How AI was used and where it was wrong
+ 
+An AI assistant (Claude) classified the findings and revised its explanations as new output arrived. Its claims were treated as hypotheses and checked against the source and the traces.
+ 
+It said the heap was empty in crash_example and stack_example and held one block in aliasing_example. Valgrind shows 1,024 extra bytes in every run. The AI counted only the malloc calls in the source and missed libc's stdout buffer.
+ 
+It explained the garbage b[2] as glibc tcache metadata and the 0x20 native block spacing as the minimum glibc chunk. Under Valgrind b[2] prints 22 and the spacing is 0x50, because Valgrind replaces malloc and free. Those were details of the native allocator presented as if they were behaviour of the program.
+ 
+It said the stdout buffer is allocated on the first printf. The trace shows puts, because GCC rewrites a printf of a constant string ending in a newline. The function named in the source is not necessarily the one that runs.
+ 
+Its predictions of three errors in aliasing_example and 6 bytes definitely lost in heap_example matched the output. Still unverified: the other three programs probably also start with puts, but their traces were not captured.
