@@ -22,6 +22,7 @@ dlistint_t *add_dnodeint_end(dlistint_t **head, const int n)
 		if (*head == NULL)
 			return (NULL);
 		(*head)->n = n;
+		(*head)->next = *head;
 		return (*head);
 	}
 	new = malloc(sizeof(dlistint_t));
@@ -30,13 +31,15 @@ dlistint_t *add_dnodeint_end(dlistint_t **head, const int n)
 	new->n = n;
 	new->next = *head;
 	head_cpy = *head;
-	while (head_cpy->next != *head && head_cpy->next != NULL)
+	while (head_cpy != NULL)
 	{
+		if (head_cpy->next == *head)
+		{
+			new->prev = head_cpy;
+			head_cpy->next = new;
+			return (new);
+		}
 		head_cpy = head_cpy->next;
-		if (head_cpy == NULL)
-			return (NULL);
 	}
-	new->prev = head_cpy;
-	head_cpy->next = new;
-	return (new);
+	return (NULL);
 }
