@@ -1,5 +1,6 @@
 #include <stddef.h>
 #include <stdio.h>
+#include <stdbool.h>
 #include <stdlib.h>
 #include "lists.h"
 
@@ -11,24 +12,29 @@
  */
 dlistint_t *add_dnodeint_end(dlistint_t **head, const int n)
 {
-	dlistint_t *new;
-	dlistint_t *head_cpy;
+	dlistint_t *new, *head_cpy;
 
 	if (head == NULL)
+	{
 		return (NULL);
+	}
 	if (*head == NULL)
 	{
 		*head = malloc(sizeof(dlistint_t));
 		if (*head == NULL)
+		{
 			return (NULL);
+		}
 		(*head)->n = n;
 		return (*head);
 	}
 	new = malloc(sizeof(dlistint_t));
 	if (new == NULL)
+	{
 		return (NULL);
+	}
 	new->n = n;
-	new->next = *head;
+	new->next = NULL;
 	head_cpy = *head;
 	while (head_cpy != NULL)
 	{
@@ -39,12 +45,6 @@ dlistint_t *add_dnodeint_end(dlistint_t **head, const int n)
 			return (new);
 		}
 		head_cpy = head_cpy->next;
-		if (head_cpy == NULL || head_cpy->next == *head)
-		{
-			new->prev = head_cpy;
-			head_cpy->next = new;
-			return (new);
-		}
 	}
 	free(new);
 	return (NULL);
