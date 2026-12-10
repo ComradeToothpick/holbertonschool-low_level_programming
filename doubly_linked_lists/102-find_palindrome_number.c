@@ -4,6 +4,7 @@
 #include <math.h>
 #include <stdbool.h>
 #include <string.h>
+#include <unistd.h>
 
 /**
  * int_to_str - converts integer to string
@@ -80,7 +81,7 @@ bool is_palindrome(int n)
  * find_palindrome_numbers - Finds the largest palindrome composite number
  * that is the product of two 3 digit numbers
  */
-void find_palindrome_numbers(void)
+int find_palindrome_numbers(void)
 {
 	int num1 = 999;
 	int num2 = 999;
@@ -100,14 +101,13 @@ void find_palindrome_numbers(void)
 			if (is_palindrome(product))
 			{
 				largest_palindrome = num1 * num2;
-				printf("%d * %d = %d\n", num1, num2, product);
 				num2 = 99;
 			}
 			num2--;
 		}
 		num1--;
 	}
-	printf("The largest palindrome number that is a product of two 3 digit numbers is: %d\n", largest_palindrome);
+	return (largest_palindrome);
 }
 
 /**
@@ -116,6 +116,13 @@ void find_palindrome_numbers(void)
  */
 int main(void)
 {
-	find_palindrome_numbers();
+	char *str;
+	int output;
+
+	output = find_palindrome_numbers();
+	str = _int_to_str(output);
+	if (str != NULL)
+		write(1, str, strlen(str));
+	free(str);
 	return (0);
 }
