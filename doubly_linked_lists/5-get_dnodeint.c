@@ -4,7 +4,7 @@
 #include "lists.h"
 
 /**
- * get_dnode_at_index - Gets the node in the list starting at head that is
+ * get_dnodeint_at_index - Gets the node in the list starting at head that is
  * index elements down
  * @head: The address of the first element in the list
  * @index: The number of elements to go down the list to find the node to
