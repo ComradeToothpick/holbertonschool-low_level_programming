@@ -21,21 +21,20 @@ int hash_table_set(hash_table_t *ht, const char *key, const char *value)
 	if (*key == 0 || ht->array == NULL)
 		return (0);
 	index = key_index((const unsigned char *) key, ht->size);
-	new_node = add_node_end(&(ht->array[index]), key, value);
+	new_node = add_node(&(ht->array[index]), key, value);
 	if (new_node == NULL)
 		return (0);
 	return (1);
 }
 
 /**
- * add_node_end - Adds a node to the end of a linked list
+ * add_node - Adds a node to the start of a linked list
  * @head: The linked list to append to
  * @str: The string to include in the node
  * Return: The address of the new node, or NULL if it failed
  */
-hash_node_t *add_node_end(hash_node_t **head, const char *key, const char *value)
+hash_node_t *add_node(hash_node_t **head, const char *key, const char *value)
 {
-	hash_node_t *head_copy;
 	hash_node_t *new_node;
 
 	new_node = malloc(sizeof(hash_node_t));
@@ -45,20 +44,7 @@ hash_node_t *add_node_end(hash_node_t **head, const char *key, const char *value
 	}
 	new_node->key = strdup(key);
 	new_node->value = strdup(value);
-	new_node->next = NULL;
-	head_copy = *head;
-	if (head_copy == NULL)
-	{
-		*head = new_node;
-		return (new_node);
-	}
-	else
-	{
-		while (head_copy->next != NULL)
-		{
-			head_copy = head_copy->next;
-		}
-		head_copy->next = new_node;
-		return (new_node);
-	}
+	new_node->next = *head;
+	*head = new_node;
+	return (new_node);
 }
