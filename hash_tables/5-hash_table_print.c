@@ -9,18 +9,20 @@
  */
 void hash_table_print(const hash_table_t *ht)
 {
-	long unsigned int i;
+	long unsigned int i, j;
 	hash_node_t *head_cpy;
 
 	i = 0;
+	j = 0;
 	printf("{");
 	while (i < ht->size)
 	{
 		head_cpy = ht->array[i];
-		if (head_cpy != NULL && i > 0)
+		if (head_cpy != NULL && j > 0)
 			printf(", ");
 		while (head_cpy != NULL)
 		{
+			j++;
 			printf("'%s': '%s'", head_cpy->key, head_cpy->value);
 			head_cpy = head_cpy->next;
 			if (head_cpy != NULL)
