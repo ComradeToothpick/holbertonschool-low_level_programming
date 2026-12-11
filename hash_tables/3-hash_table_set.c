@@ -45,6 +45,7 @@ hash_node_t *add_node(hash_node_t **head, const char *key, const char *value)
 	{
 		if (strcmp(head_cpy->key, key) == 0)
 		{
+			free(head_cpy->value);
 			head_cpy->value = strdup(value);
 			return (head_cpy);
 		}

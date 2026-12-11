@@ -10,9 +10,11 @@
  */
 hash_table_t *hash_table_create(unsigned long int size)
 {
+	unsigned long int i;
 	hash_table_t *new;
 	hash_node_t **array;
 
+	i = 0;
 	new = malloc(sizeof(hash_table_t));
 	if (new == NULL)
 		return (NULL);
@@ -23,6 +25,11 @@ hash_table_t *hash_table_create(unsigned long int size)
 		return (NULL);
 	}
 	new->array = array;
+	while (i < size)
+	{
+		new->array[i] = NULL;
+		i++;
+	}
 	new->size = size;
 	return (new);
 }
