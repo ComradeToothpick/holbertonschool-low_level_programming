@@ -9,7 +9,7 @@
  */
 void hash_table_print(const hash_table_t *ht)
 {
-	long unsigned int i, j;
+	unsigned long int i, j;
 	hash_node_t *head_cpy;
 
 	i = 0;
