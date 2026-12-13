@@ -6,7 +6,7 @@ session_t *session_create(const char *id, unsigned int uid, const unsigned char 
 {
 	session_t *s;
 
-	s = (session_t *)malloc(sizeof(*s));
+	s = (session_t *)malloc(sizeof(session_t));
 	if (!s)
 		return NULL;
 
@@ -38,8 +38,6 @@ session_t *session_create(const char *id, unsigned int uid, const unsigned char 
 
 int session_set_data(session_t *s, const unsigned char *data, size_t data_len)
 {
-	unsigned char *tmp;
-
 	if (!s)
 		return 0;
 
@@ -50,11 +48,7 @@ int session_set_data(session_t *s, const unsigned char *data, size_t data_len)
 		s->data_len = 0;
 		return 1;
 	}
-
-	tmp = (unsigned char *)realloc(s->data, data_len);
-	if (tmp == NULL)
-		return 0;
-	s->data = tmp;
+	s->data = (unsigned char *)realloc(s->data, data_len);
 
 	if (!s->data) {
 		s->data_len = 0;
