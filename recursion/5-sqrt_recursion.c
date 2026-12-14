@@ -18,7 +18,7 @@ int _sqrt_recursion(int n)
  */
 int not_a_loop(int n, int i)
 {
-	if (i >= n)
+	if (i > n)
 		return (-1);
 	if (i * i == n)
 		return (i);
