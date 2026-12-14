@@ -6,18 +6,17 @@
  */
 void _puts_recursion(char *s)
 {
-	int length;
 	char c;
 
-	length = 0;
 	c = '0';
-	while (c != 0)
+	c = *(s);
+	if (c != 0)
 	{
-		c = *(s + length++);
-		if (c != 0)
-		{
-			_putchar(c);
-		}
+		_putchar(c);
+		_puts_recursion(s + 1);
 	}
-	_putchar('\n');
+	else
+	{
+		_putchar('\n');
+	}
 }
